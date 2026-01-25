@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Quagga from 'quagga';
+import { BrowserMultiFormatReader, BarcodeFormat } from '@zxing/browser';
 import { useQuery } from '@apollo/client';
-import { GET_PRODUCT_BY_SKU } from './queries';
+import { GET_PRODUCT_BY_SKU_LIKE } from './queries';
 import ProductPage from './ProductPage';
 
 const BarcodeScanner = () => {
@@ -10,211 +10,93 @@ const BarcodeScanner = () => {
     const [error, setError] = useState(null);
 
     useEffect(() => {
-        Quagga.init({
-            inputStream: {
-                name: "Live",
-                type: "LiveStream",
-                target: videoRef.current,
-                constraints: {
-                    width: 640,
-                    height: 480,
-                    facingMode: "environment"
+        const hints = new Map();
+        // استبدال DecodeHintType.POSSIBLE_FORMATS بسلسلة نصية مباشرة
+        hints.set('POSSIBLE_FORMATS', [
+            BarcodeFormat.EAN_13,
+            BarcodeFormat.EAN_8,
+            BarcodeFormat.UPC_A,
+            BarcodeFormat.UPC_E
+        ]);
+
+        const codeReader = new BrowserMultiFormatReader(hints, {
+            delayBetweenScanAttempts: 100
+        });
+
+        let lastCode = null;
+
+        codeReader.decodeFromVideoDevice(
+            null,
+            videoRef.current,
+            (result, err) => {
+                if (result) {
+                    const code = result.getText();
+                    if (code === lastCode) return;
+                    lastCode = code;
+                    if (navigator.vibrate) navigator.vibrate(200);
+                    setScannedSku(code);
                 }
-            },
-            locator: {
-                patchSize: "medium",
-                halfSample: true
-            },
-            numOfWorkers: 2,
-            decoder: {
-                readers: ["ean_reader", "upc_reader"]
-            },
-            locate: true
-        }, (err) => {
-            if (err) {
-                setError("فشل في تهيئة الكاميرا: " + err.message);
-                return;
             }
-            Quagga.start();
-        });
+        ).catch(err => setError('فشل في تشغيل الكاميرا: ' + err.message));
 
-        Quagga.onDetected((result) => {
-            const code = result.codeResult.code;
-            setScannedSku(code);
-            Quagga.stop();
-        });
-
-        return () => {
-            Quagga.stop();
-        };
+        return () => codeReader.reset();
     }, []);
 
-    const { data, loading } = useQuery(GET_PRODUCT_BY_SKU, {
-        variables: { sku: scannedSku },
+    const { data, loading } = useQuery(GET_PRODUCT_BY_SKU_LIKE, {
+       variables: { sku: scannedSku?.trim() }, // استخدام eq فقط
         skip: !scannedSku
     });
+console.log('Products like SKU:', data);
 
-    // دالة لإعادة المحاولة (إعادة تهيئة الكاميرا)
-    const retryCamera = () => {
-        setError(null);
-        // إعادة تشغيل Quagga (يمكنك إضافة منطق إعادة التهيئة هنا إذا لزم الأمر)
-        window.location.reload(); // بسيط، أو قم بإعادة استدعاء useEffect
-    };
+    const retryScan = () => setScannedSku(null);
 
-    // مكون للخطأ مع تصميم أفضل
     if (error) {
         return (
-            <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '20px',
-                backgroundColor: '#ffebee', // خلفية حمراء فاتحة
-                border: '1px solid #f44336',
-                borderRadius: '8px',
-                maxWidth: '400px',
-                margin: 'auto',
-                textAlign: 'center'
-            }}>
-                <div style={{ fontSize: '48px', color: '#f44336', marginBottom: '10px' }}>⚠️</div> {/* أيقونة تحذير */}
-                <h3 style={{ color: '#f44336', margin: '0 0 10px 0' }}>خطأ في الكاميرا</h3>
-                <p style={{ color: '#333', margin: '0 0 20px 0' }}>{error}</p>
-                <button 
-                    onClick={retryCamera} 
-                    style={{
-                        padding: '10px 20px',
-                        backgroundColor: '#f44336',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                        fontSize: '16px'
-                    }}
-                >
-                    إعادة المحاولة
-                </button>
+            <div style={{ padding: '20px', maxWidth: '400px', margin: 'auto', textAlign: 'center', backgroundColor: '#ffebee', borderRadius: '8px', border: '1px solid #f44336' }}>
+                <div style={{ fontSize: '48px', color: '#f44336' }}>⚠️</div>
+                <h3 style={{ color: '#f44336' }}>خطأ في الكاميرا</h3>
+                <p>{error}</p>
+                <button onClick={retryScan} style={{ padding: '10px 20px', backgroundColor: '#f44336', color: '#fff', border: 'none', borderRadius: '4px' }}>إعادة المحاولة</button>
             </div>
         );
     }
 
-    // مكون للتحميل مع spinner
     if (loading) {
         return (
-            <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '20px',
-                backgroundColor: '#e3f2fd', // خلفية زرقاء فاتحة
-                borderRadius: '8px',
-                maxWidth: '400px',
-                margin: 'auto',
-                textAlign: 'center'
-            }}>
-                <div style={{
-                    width: '40px',
-                    height: '40px',
-                    border: '4px solid #2196f3',
-                    borderTop: '4px solid transparent',
-                    borderRadius: '50%',
-                    animation: 'spin 1s linear infinite',
-                    marginBottom: '10px'
-                }}></div> {/* Spinner بسيط */}
-                <p style={{ color: '#2196f3', margin: '0', fontSize: '18px' }}>جاري البحث عن المنتج...</p>
-                <p style={{ color: '#666', margin: '5px 0 0 0', fontSize: '14px' }}>يرجى الانتظار قليلاً</p>
+            <div style={{ padding: '20px', maxWidth: '400px', margin: 'auto', textAlign: 'center', backgroundColor: '#e3f2fd', borderRadius: '8px' }}>
+                <div style={{ width: '40px', height: '40px', border: '4px solid #2196f3', borderTop: '4px solid transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: 'auto 0 10px' }}></div>
+                <p style={{ color: '#2196f3' }}>جاري البحث عن المنتج...</p>
             </div>
         );
     }
 
-return (
-    <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        padding: '20px',
-        backgroundColor: '#f9f9f9', // خلفية فاتحة للقسم
-        borderRadius: '12px',
-        maxWidth: '800px',
-        margin: 'auto',
-        boxShadow: '0 4px 8px rgba(0,0,0,0.1)' // ظل خفيف للعمق
-    }}>
-        <h2 style={{
-            color: '#333',
-            fontSize: '28px',
-            marginBottom: '20px',
-            textAlign: 'center',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px'
-        }}>
-            📱 مسح الباركود
-        </h2>
-        <div style={{
-            position: 'relative',
-            width: '100%',
-            maxWidth: '640px',
-            border: '2px solid #ddd',
-            borderRadius: '8px',
-            overflow: 'hidden',
-            boxShadow: '0 2px 4px rgba(0,0,0,0.2)' // ظل للفيديو
-        }}>
-            <video ref={videoRef} style={{
-                width: '100%',
-                height: 'auto',
-                display: 'block'
-            }} />
-            {!scannedSku && (
-                <div style={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    color: 'white',
-                    backgroundColor: 'rgba(0,0,0,0.5)',
-                    padding: '10px',
-                    borderRadius: '4px',
-                    textAlign: 'center',
-                    fontSize: '16px'
-                }}>
-                    قم بتوجيه الكاميرا نحو الباركود
-                </div>
-            )}
-        </div>
-        {scannedSku && data && data.products.items.length > 0 ? (
-            <div style={{
-                marginTop: '20px',
-                width: '100%',
-                textAlign: 'center'
-            }}>
-                <ProductPage product={data.products.items[0]} />
-            </div>
-        ) : scannedSku ? (
-            <div style={{
-                marginTop: '20px',
-                padding: '15px',
-                backgroundColor: '#fff3cd', // خلفية صفراء للتحذير
-                border: '1px solid #ffeaa7',
-                borderRadius: '8px',
-                textAlign: 'center',
-                color: '#856404',
-                fontSize: '16px'
-            }}>
-                ⚠️ المنتج غير متوفر (SKU: {scannedSku})
-            </div>
-        ) : null}
-    </div>
-);
-};
 
-// إضافة CSS للـ spinner (يمكن وضعها في ملف CSS منفصل)
-const styles = `
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-`;
-// أضف هذا إلى ملف CSS أو استخدم styled-components إذا أردت.
+    return (
+        <div style={{ padding: '20px', maxWidth: '800px', margin: 'auto', borderRadius: '12px', boxShadow: '0 4px 8px rgba(0,0,0,0.1)' }}>
+            <h2 style={{ textAlign: 'center', fontSize: '28px', marginBottom: '20px' }}>📱 مسح الباركود</h2>
+            <div style={{ position: 'relative', maxWidth: '640px', margin: 'auto', border: '2px solid #ddd', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}>
+                <video ref={videoRef} style={{ width: '100%', display: 'block' }} autoPlay muted playsInline />
+                {!scannedSku && (
+                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '10px', borderRadius: '4px', textAlign: 'center' }}>
+                        قم بتوجيه الكاميرا نحو الباركود
+                    </div>
+                )}
+            </div>
+
+            {scannedSku && data && data.products.items.length > 0 ? (
+                <div style={{ marginTop: '20px', textAlign: 'center' }}>
+                    <ProductPage product={data.products.items[0]} />
+                    <button onClick={retryScan} style={{ marginTop: '15px', padding: '10px 16px', backgroundColor: '#2196f3', color: '#fff', border: 'none', borderRadius: '6px' }}>🔄 إعادة المسح</button>
+                </div>
+            ) : scannedSku ? (
+                <div style={{ marginTop: '20px', padding: '15px', backgroundColor: '#fff3cd', border: '1px solid #ffeaa7', borderRadius: '8px', textAlign: 'center', color: '#856404' }}>
+                    ⚠️ المنتج غير متوفر (SKU: {scannedSku})
+                    <button onClick={retryScan} style={{ display: 'block', margin: '15px auto 0', padding: '10px 16px', backgroundColor: '#2196f3', color: '#fff', border: 'none', borderRadius: '6px' }}>🔄 إعادة المسح</button>
+            
+                </div>
+            ) : null}
+        </div>
+    );
+};
 
 export default BarcodeScanner;

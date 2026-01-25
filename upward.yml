@@ -17,3 +17,6 @@
 status: veniaResponse.status
 headers: veniaResponse.headers
 body: veniaResponse.body
+server:
+  host: 0.0.0.0
+  trustProxy: true

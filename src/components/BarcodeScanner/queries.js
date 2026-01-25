@@ -1,28 +1,42 @@
 import { gql } from '@apollo/client';
 
-export const GET_PRODUCT_BY_SKU = gql`
-    query GetProductBySku($sku: String!) {
-        products(filter: { sku: { eq: $sku } }) {
-            items {
-                id
-                name
-                sku
-                price {
-                    regularPrice {
-                        amount {
-                            value
-                            currency
-                        }
-                    }
-                }
-                description {
-                    html
-                }
-                image {
-                    url
-                }
-                stock_status
+export const GET_PRODUCT_BY_SKU_LIKE = gql`
+  query GetProductBySkuLike($sku: String!) {
+    products(
+      filter: { sku: { eq: $sku } } 
+      pageSize: 20
+      currentPage: 1
+    ) {
+      items {
+        uid
+        name
+        sku
+        price {
+          regularPrice {
+            amount {
+              value
+              currency
             }
+          }
         }
+        description {
+          html
+        }
+        image {
+          url
+        }
+        stock_status
+      }
+      filters {
+        name
+        filter_items_count
+        request_var
+        filter_items {
+          label
+          value_string
+          items_count
+        }
+      }
     }
+  }
 `;
