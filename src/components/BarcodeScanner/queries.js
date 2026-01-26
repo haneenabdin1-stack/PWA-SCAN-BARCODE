@@ -6,6 +6,7 @@ export const GET_PRODUCT_BY_SKU_LIKE = gql`
       filter: { sku: { eq: $sku } } 
       pageSize: 20
       currentPage: 1
+      
     ) {
       items {
         uid

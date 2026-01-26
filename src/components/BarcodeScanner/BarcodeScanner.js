@@ -6,93 +6,157 @@ import ProductPage from './ProductPage';
 
 const BarcodeScanner = () => {
     const videoRef = useRef(null);
+    const codeReaderRef = useRef('ar'); // ← تخزين codeReader
     const [scannedSku, setScannedSku] = useState(null);
     const [error, setError] = useState(null);
+    const [selectedLang, setSelectedLang] = useState('ar'); // default store view
+        const isAr = selectedLang === 'ar';
+
+    // حفظ اللغة في localStorage عشان Apollo Client يستخدمها بالهيدر
+    useEffect(() => {
+        localStorage.setItem('selectedLang', selectedLang);
+    }, [selectedLang]);
 
     useEffect(() => {
         const hints = new Map();
-        // استبدال DecodeHintType.POSSIBLE_FORMATS بسلسلة نصية مباشرة
         hints.set('POSSIBLE_FORMATS', [
             BarcodeFormat.EAN_13,
             BarcodeFormat.EAN_8,
-            BarcodeFormat.UPC_A,
-            BarcodeFormat.UPC_E
+            BarcodeFormat.UPC_A
         ]);
 
         const codeReader = new BrowserMultiFormatReader(hints, {
             delayBetweenScanAttempts: 100
         });
+        codeReaderRef.current = codeReader; // حفظه في ref
 
         let lastCode = null;
 
         codeReader.decodeFromVideoDevice(
             null,
             videoRef.current,
-            (result, err) => {
+            (result) => {
                 if (result) {
-                    const code = result.getText();
+                    let code = result.getText();
+                    const format = result.getBarcodeFormat();
+
+                    if (format === BarcodeFormat.UPC_A && code.length === 12) {
+                        code = '0' + code;
+                    }
+
                     if (code === lastCode) return;
                     lastCode = code;
-                    if (navigator.vibrate) navigator.vibrate(200);
+
+                    if (navigator.vibrate) navigator.vibrate(100);
                     setScannedSku(code);
+
+                    // Logger عند المسح
+                    console.log(`[Logger] SKU scanned: ${code}, Language: ${selectedLang}`);
                 }
             }
         ).catch(err => setError('فشل في تشغيل الكاميرا: ' + err.message));
 
-        return () => codeReader.reset();
-    }, []);
+        return () => {
+            // ← تحقق قبل الاستدعاء
+            if (codeReaderRef.current && typeof codeReaderRef.current.reset === 'function') {
+                codeReaderRef.current.reset();
+            }
+        };
+    }, [selectedLang]);
 
     const { data, loading } = useQuery(GET_PRODUCT_BY_SKU_LIKE, {
-       variables: { sku: scannedSku?.trim() }, // استخدام eq فقط
-        skip: !scannedSku
+        variables: { sku: scannedSku?.trim() },
+        skip: !scannedSku,
+        onCompleted: () => {
+            console.log(`[Logger] Query completed for SKU: ${scannedSku}, Language: ${selectedLang}`);
+        },
+        onError: (err) => {
+            console.log(`[Logger] Query error: ${err.message}`);
+        }
     });
-console.log('Products like SKU:', data);
 
     const retryScan = () => setScannedSku(null);
 
     if (error) {
         return (
-            <div style={{ padding: '20px', maxWidth: '400px', margin: 'auto', textAlign: 'center', backgroundColor: '#ffebee', borderRadius: '8px', border: '1px solid #f44336' }}>
-                <div style={{ fontSize: '48px', color: '#f44336' }}>⚠️</div>
-                <h3 style={{ color: '#f44336' }}>خطأ في الكاميرا</h3>
-                <p>{error}</p>
-                <button onClick={retryScan} style={{ padding: '10px 20px', backgroundColor: '#f44336', color: '#fff', border: 'none', borderRadius: '4px' }}>إعادة المحاولة</button>
+            <div style={styles.page}>
+                <div style={styles.card}>
+                <h2 style={styles.error}>
+                    {isAr ? '⚠️ مشكلة في الكاميرا' : '⚠️ Camera Error'}
+                </h2>                    <p>{error}</p>
+                                    
+                <button style={styles.button} onClick={retryScan}>
+                    {isAr ? 'إعادة المحاولة' : 'Retry'}
+                </button>
+                </div>
             </div>
         );
     }
 
     if (loading) {
         return (
-            <div style={{ padding: '20px', maxWidth: '400px', margin: 'auto', textAlign: 'center', backgroundColor: '#e3f2fd', borderRadius: '8px' }}>
-                <div style={{ width: '40px', height: '40px', border: '4px solid #2196f3', borderTop: '4px solid transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: 'auto 0 10px' }}></div>
-                <p style={{ color: '#2196f3' }}>جاري البحث عن المنتج...</p>
+            <div style={styles.page}>
+                <div style={styles.card}>
+                    <div style={styles.loader}></div>
+                    <p style={{ marginTop: 12 }}>جاري البحث عن المنتج…</p>
+                </div>
             </div>
         );
     }
 
-
     return (
-        <div style={{ padding: '20px', maxWidth: '800px', margin: 'auto', borderRadius: '12px', boxShadow: '0 4px 8px rgba(0,0,0,0.1)' }}>
-            <h2 style={{ textAlign: 'center', fontSize: '28px', marginBottom: '20px' }}>📱 مسح الباركود</h2>
-            <div style={{ position: 'relative', maxWidth: '640px', margin: 'auto', border: '2px solid #ddd', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}>
-                <video ref={videoRef} style={{ width: '100%', display: 'block' }} autoPlay muted playsInline />
-                {!scannedSku && (
-                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '10px', borderRadius: '4px', textAlign: 'center' }}>
-                        قم بتوجيه الكاميرا نحو الباركود
-                    </div>
-                )}
+        <div style={styles.page}>
+           {!scannedSku && (
+           <header style={styles.header}>
+            <h1 style={styles.title}>{isAr ? 'Price Checker' : 'Price Checker'}</h1>
+            <p style={styles.subtitle}>
+                {isAr ? 'تحقق من سعر المنتج بسهولة' : 'Check product price easily'}
+            </p>
+            <div style={{ marginTop: 10 }}>
+                <label>{isAr ? 'اختر اللغة: ' : 'Select Language: '}</label>
+                <select
+                    value={selectedLang}
+                    onChange={(e) => setSelectedLang(e.target.value)}
+                >
+                    <option value="ar">العربية</option>
+                    <option value="en">English</option>
+                </select>
             </div>
+           </header>
+            )}
+            {!scannedSku && (
+            <div style={styles.cameraBox}>
+                <video
+                    ref={videoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    style={styles.video}
+                />
+
+                <div style={styles.scanLine}></div>
+
+               <div style={styles.cameraHint}>
+                  {isAr ? 'ضع الباركود داخل الإطار' : 'Place the barcode inside the frame'}
+               </div>
+
+            </div>
+           )}
 
             {scannedSku && data && data.products.items.length > 0 ? (
-                <div style={{ marginTop: '20px', textAlign: 'center' }}>
-                    <ProductPage product={data.products.items[0]} />
-                    <button onClick={retryScan} style={{ marginTop: '15px', padding: '10px 16px', backgroundColor: '#2196f3', color: '#fff', border: 'none', borderRadius: '6px' }}>🔄 إعادة المسح</button>
+                <div style={{ ...styles.card, ...styles.fadeIn }}>
+                    <ProductPage product={data.products.items[0]}  selectedLang={selectedLang} />
+                    <button style={styles.button} onClick={retryScan}>
+                        مسح منتج آخر
+                    </button>
                 </div>
             ) : scannedSku ? (
-                <div style={{ marginTop: '20px', padding: '15px', backgroundColor: '#fff3cd', border: '1px solid #ffeaa7', borderRadius: '8px', textAlign: 'center', color: '#856404' }}>
-                    ⚠️ المنتج غير متوفر (SKU: {scannedSku})
-                    <button onClick={retryScan} style={{ display: 'block', margin: '15px auto 0', padding: '10px 16px', backgroundColor: '#2196f3', color: '#fff', border: 'none', borderRadius: '6px' }}>🔄 إعادة المسح</button>
-            
+                <div style={{ ...styles.card, ...styles.fadeIn }}>
+                <h3>{isAr ? 'المنتج غير متوفر' : 'Product not found'}</h3>
+                    <p style={styles.sku}>{scannedSku}</p>
+                   <button style={styles.button} onClick={retryScan}>
+                    {isAr ? 'إعادة المسح' : 'Retry Scan'}
+                   </button>
                 </div>
             ) : null}
         </div>
@@ -100,3 +164,107 @@ console.log('Products like SKU:', data);
 };
 
 export default BarcodeScanner;
+
+
+
+/* ---------- PROFESSIONAL SUPERMARKET STYLES ---------- */
+
+const styles = {
+    page: {
+        minHeight: '100vh',
+        backgroundColor: '#fff',
+        padding: 16,
+        fontFamily: 'Inter, Arial, sans-serif',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center'
+    },
+    header: {
+        textAlign: 'center',
+        marginBottom: 14
+    },
+    title: {
+        fontSize: 28,
+        margin: 0,
+        letterSpacing: '0.5px'
+    },
+    subtitle: {
+        fontSize: 14,
+        color: '#666'
+    },
+    cameraBox: {
+        width: '100%',
+        maxWidth: 420,
+        border: '1px solid #ddd',
+        borderRadius: 12,
+        overflow: 'hidden',
+        position: 'relative',
+        backgroundColor: '#fafafa'
+    },
+    video: {
+        width: '100%',
+        height: 260,
+        objectFit: 'cover'
+    },
+    scanLine: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 2,
+        backgroundColor: '#000',
+        animation: 'scan 2s ease-in-out infinite'
+    },
+    cameraHint: {
+        position: 'absolute',
+        bottom: 12,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        backgroundColor: '#000',
+        color: '#fff',
+        padding: '6px 4px',
+        borderRadius: 20,
+        fontSize: 12
+    },
+    card: {
+        width: '100%',
+        maxWidth: 420,
+        backgroundColor: '#fff',
+        border: '1px solid #e5e5e5',
+        borderRadius: 12,
+        padding: 18,
+        marginTop: 0,
+        textAlign: 'center'
+    },
+    button: {
+        marginTop: 16,
+        width: '100%',
+        padding: 14,
+        fontSize: 16,
+        backgroundColor: '#000',
+        color: '#fff',
+        border: 'none',
+        borderRadius: 8,
+        cursor: 'pointer',
+        transition: 'transform 0.15s ease'
+    },
+    sku: {
+        fontSize: 13,
+        color: '#777'
+    },
+    error: {
+        marginBottom: 10
+    },
+    loader: {
+        width: 36,
+        height: 36,
+        border: '4px solid #ddd',
+        borderTop: '4px solid #000',
+        borderRadius: '50%',
+        animation: 'spin 1s linear infinite',
+        margin: 'auto'
+    },
+    fadeIn: {
+        animation: 'fadeIn 0.4s ease'
+    }
+};
