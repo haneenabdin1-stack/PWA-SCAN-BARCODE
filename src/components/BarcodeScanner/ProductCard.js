@@ -7,7 +7,6 @@ const ProductCard = ({ product, isAr, added, onAddToCart, onViewCart }) => {
 
     return (
         <div style={styles.card}>
-            <img src={product.image.url} style={styles.image} />
 
             <h2>{product.name}</h2>
 
@@ -50,11 +49,7 @@ const styles = {
         boxShadow: '0 8px 20px rgba(0,0,0,.1)',
         background: '#fff'
     },
-    image: {
-        width: '100%',
-        height: 220,
-        objectFit: 'contain'
-    },
+
     price: {
         fontSize: 22,
         fontWeight: 'bold',

@@ -1,65 +1,63 @@
-// ProductPage.js
 import React, { useState } from 'react';
 import { useHistory } from 'react-router-dom';
 
 const ProductPage = ({ product, cart, setCart, isAr, onBack }) => {
-    const [added, setAdded] = useState(false);
-    const history = useHistory();
+  const [added, setAdded] = useState(false);
+  const history = useHistory();
+  const regularPrice = product.price.regularPrice.amount.value;
+  const currency = product.price.regularPrice.amount.currency;
+  const currentDate = new Date();
 
-    const handleAdd = () => {
-        setCart(prev => {
-            const exist = prev.find(i => i.sku === product.sku);
-            if (exist) {
-                return prev.map(i =>
-                    i.sku === product.sku
-                        ? { ...i, qty: i.qty + 1 }
-                        : i
-                );
-            }
-            return [
-                ...prev,
-                {
-                    sku: product.sku,
-                    name: product.name,
-                    price: product.price.regularPrice.amount.value,
-                    currency: product.price.regularPrice.amount.currency,
-                    image: product.image.url,
-                    qty: 1
-                }
-            ];
-        });
-        setAdded(true);
-        setTimeout(() => setAdded(false), 1200);
-    };
+  const special_price = product.special_price;
+  const special_from_date = new Date(product.special_from_date);
+  const special_to_date =new Date( product.special_to_date);
 
-    return (
-        <div style={styles.card}>
-            {/* زر السلة مع عدد المنتجات */}
-            <button
-                style={styles.cartBtn}
-                onClick={() => history.push('/CartView')}
-            >
-                🛒 {cart.reduce((sum, i) => sum + i.qty, 0)}
-            </button>
+  const handleAdd = () => {
+    setCart(prev => {
+      const found = prev.find(i => i.sku === product.sku);
+      if (found) return prev.map(i => i.sku === product.sku ? { ...i, qty: i.qty + 1 } : i);
+      return [...prev, { ...product, qty: 1 }];
+    });
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1500);
+  };
 
-            <h3>{product.name}</h3>
-            <p>
-                {product.price.regularPrice.amount.value}{' '}
-                {product.price.regularPrice.amount.currency}
-            </p>
+  return (
+    <div style={styles.card}>
+      <button style={styles.cartBtn} onClick={() => history.push('/CartView')}>
+        🛒 {isAr ? 'عرض السلة ' : 'View Cart'} ({cart.reduce((sum,i)=>sum+i.qty,0)})
+      </button>
 
-            {added && <p style={styles.addedMsg}>✅ {isAr ? 'تمت الإضافة' : 'Added to cart'}</p>}
+      <img alt="logo" src="src/icons/venia_circle_144.png" />
 
-            <div style={styles.buttons}>
-                <button style={styles.addBtn} onClick={handleAdd}>
-                    {isAr ? 'إضافة للسلة' : 'Add to Cart'}
-                </button>
-                <button style={styles.backBtn} onClick={onBack}>
-                    ⬅ {isAr ? 'رجوع' : 'Back'}
-                </button>
-            </div>
-        </div>
-    );
+      <h2 style={{ textAlign: 'center' }}>{product.name}</h2>
+   <p style={styles.price}>
+  {special_price && new Date(special_to_date) >= new Date() ? (
+    <>
+      <span style={styles.oldPrice}>
+        {regularPrice} {currency}
+      </span>
+      <span style={styles.specialPrice}>
+        {special_price} {currency}
+      </span>
+    </>
+  ) : (
+    <span>
+      {regularPrice} {currency}
+    </span>
+  )}
+</p>
+
+      {added && <p style={styles.addedMsg}>✅ {isAr ? 'تمت الإضافة' : 'Added to cart'}</p>}
+
+      <div style={styles.buttons}>
+        <button style={styles.addBtn} onClick={handleAdd}>
+          {isAr ? 'إضافة للسلة' : 'Add to Cart'}
+        </button>
+        <button style={styles.backBtn} onClick={onBack}>{isAr ? 'رجوع' : 'Back'}</button>
+      </div>
+    </div>
+  );
 };
 
 export default ProductPage;
@@ -70,17 +68,11 @@ const styles = {
         margin: '20px auto',
         padding: 16,
         borderRadius: 16,
-        boxShadow: '0 8px 20px rgba(0,0,0,.1)',
         background: '#fff',
         textAlign: 'center',
         position: 'relative'
     },
-    image: {
-        width: '100%',
-        height: 220,
-        objectFit: 'contain',
-        marginBottom: 12
-    },
+
     cartBtn: {
         position: 'absolute',
         top: 16,
@@ -91,35 +83,60 @@ const styles = {
         borderRadius: 20,
         padding: '8px 14px',
         cursor: 'pointer',
-        fontWeight: 'bold'
+        fontWeight: 600,
+        fontSize: 14
     },
+
+    price: {
+    fontSize: 20,
+    margin: '12px 0',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    textAlign:"center"
+  },
+  oldPrice: {
+    textDecoration: 'line-through',
+    color: '#000',  // اللون الأسود للسعر الأصلي
+    fontSize: 16
+  },
+  specialPrice: {
+    color: '#d32f2f', // اللون الأحمر للسعر الخاص
+    fontWeight: 700
+  },
     addedMsg: {
         color: '#2e7d32',
         margin: '10px 0',
-        fontWeight: 'bold'
+        fontWeight: 600
     },
+
     buttons: {
         display: 'flex',
+        flexDirection: 'column',
         gap: 10,
-        justifyContent: 'center',
-        marginTop: 12
+        marginTop: 16
     },
+
     addBtn: {
-        flex: 1,
-        padding: 10,
+        padding: 14,
         backgroundColor: '#2e7d32',
         color: '#fff',
         border: 'none',
-        borderRadius: 10,
-        cursor: 'pointer'
+        borderRadius: 14,
+        cursor: 'pointer',
+        fontWeight: 600,
+        fontSize: 16
     },
+
     backBtn: {
-        flex: 1,
-        padding: 10,
-        backgroundColor: '#1976d2',
+        padding: 12,
+        backgroundColor: '#000',
         color: '#fff',
         border: 'none',
-        borderRadius: 10,
-        cursor: 'pointer'
+        borderRadius: 14,
+        cursor: 'pointer',
+        fontWeight: 600,
+        fontSize: 15
     }
 };

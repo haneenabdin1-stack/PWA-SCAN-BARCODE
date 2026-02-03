@@ -12,6 +12,9 @@ export const GET_PRODUCT_BY_SKU_LIKE = gql`
         uid
         name
         sku
+        special_price
+          special_from_date
+        special_to_date
         price {
           regularPrice {
             amount {
