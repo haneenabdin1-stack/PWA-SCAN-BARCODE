@@ -23,6 +23,7 @@ export const GET_PRODUCT_BY_SKU_LIKE = gql`
         description {
           html
         }
+        
         image {
           url
         }
