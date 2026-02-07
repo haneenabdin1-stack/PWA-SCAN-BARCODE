@@ -5,7 +5,7 @@
   "description": "A new project based on @magento/venia-concept",
   "author": "haneen",
   "license": "UNLICENSED",
-"proxy": "http://localhost/AISeo/pub",
+  "proxy": "http://localhost/AISeo/pub",
   "scripts": {
     "buildpack": "buildpack",
     "build": "export NODE_OPTIONS=--openssl-legacy-provider && yarn run build:prod",
@@ -33,7 +33,9 @@
     "@magento/pwa-buildpack": "~11.5.3",
     "@zxing/browser": "0.0.9",
     "@zxing/library": "^0.21.3",
-    "dompurify": "~3.2.4"
+    "dompurify": "~3.2.4",
+    "html5-qrcode": "^2.3.8",
+    "react-qr-barcode-scanner": "^2.1.23"
   },
   "devDependencies": {
     "@adobe/apollo-link-mutation-queue": "~1.0.2",

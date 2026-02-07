@@ -8,8 +8,12 @@ import CartView from '../BarcodeScanner/CartView';
 
 const App = () => {
   const [cart, setCart] = useState(() => {
-    const saved = localStorage.getItem('local_cart');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('local_cart');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [selectedLang, setSelectedLang] = useState(() => localStorage.getItem('selectedLang') || 'ar');
@@ -26,10 +30,25 @@ const App = () => {
     <ApolloProvider client={client}>
       <Switch>
         <Route exact path="/" render={props => (
-          <BarcodeScanner {...props} cart={cart} setCart={setCart} isAr={isAr} selectedLang={selectedLang} setSelectedLang={setSelectedLang}/>
+          <BarcodeScanner
+            {...props}
+            cart={cart}
+            setCart={setCart}
+            isAr={isAr}
+            selectedLang={selectedLang}
+            setSelectedLang={setSelectedLang}
+          />
         )}/>
         <Route exact path="/CartView" render={props => (
-          <CartView {...props} cart={cart} isAr={isAr} onUpdateQty={updateQty} onRemove={removeItem} onclearCart={clearCart} onBack={() => props.history.push('/')} />
+          <CartView
+            {...props}
+            cart={cart}
+            isAr={isAr}
+            onUpdateQty={updateQty}
+            onRemove={removeItem}
+            onclearCart={clearCart}
+            onBack={() => props.history.push('/')}
+          />
         )}/>
         <Route render={() => <h1>{isAr ? 'صفحة غير موجودة' : 'Page not found'}</h1>} />
       </Switch>
