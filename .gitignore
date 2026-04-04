@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 #.idea
 ##.vscode
 ##coverage
@@ -14,3 +15,21 @@ node_modules
 ##test-results.json
 ##yarn-error.log
 ##template.generated.html
+=======
+.idea
+.vscode
+coverage
+node_modules
+storybook-dist
+test-results
+dist
+.DS_Store
+.env
+build-stats.json
+npm-debug.log
+merged-schema*.json
+test-report.xml
+test-results.json
+yarn-error.log
+template.generated.html
+>>>>>>> 10a46fd6e61f3ead677eecbe550b882bddb6431c
