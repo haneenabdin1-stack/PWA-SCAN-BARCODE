@@ -5,6 +5,7 @@ import client from '../../apolloClient';
 
 import BarcodeScanner from '../BarcodeScanner/BarcodeScanner';
 import CartView from '../BarcodeScanner/CartView';
+import OffersPage from '../BarcodeScanner/OffersPage';
 
 const App = () => {
   const [cart, setCart] = useState(() => {
@@ -50,6 +51,16 @@ const App = () => {
             onBack={() => props.history.push('/')}
           />
         )}/>
+
+
+        {/* الخطوة الجديدة: إضافة صفحة العروض */}
+        <Route exact path="/offers" render={props => (
+          <OffersPage 
+            {...props} 
+            isAr={isAr} 
+          />
+        )}/>
+
         <Route render={() => <h1>{isAr ? 'صفحة غير موجودة' : 'Page not found'}</h1>} />
       </Switch>
     </ApolloProvider>
